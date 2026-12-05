@@ -13,6 +13,7 @@ const DEFAULT_MODELS = Object.freeze({
 
 const ALLOWED_TASK_TYPES = new Set([
   "General question",
+  "Frontier math & science",
   "Software & systems",
   "Math & analysis",
   "Research & comparison",

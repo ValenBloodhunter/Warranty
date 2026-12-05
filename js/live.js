@@ -30,6 +30,74 @@
     }
   };
 
+  // Fallback anchors used until data/routing-anchors.json loads
+  const FALLBACK_ANCHORS = [
+    { tier: "low", complexity: 14, category: "General question", text: "Explain how compound interest works in one concrete everyday example." },
+    { tier: "low", complexity: 15, category: "Writing & language", text: "Rewrite this short email to sound warmer and more polite." },
+    { tier: "good", complexity: 48, category: "Software & systems", text: "Find the bug in this async JavaScript function and propose a clean fix with error handling." },
+    { tier: "good", complexity: 50, category: "Research & comparison", text: "Compare React Server Components and Astro for a content site with trade-offs." },
+    { tier: "best", complexity: 94, category: "Frontier math & science", text: "Solve the Riemann hypothesis from first principles using analytic continuation of the zeta function." },
+    { tier: "best", complexity: 90, category: "Frontier math & science", text: "Prove Godel's incompleteness theorem or P vs NP rigorously from axioms." },
+    { tier: "best", complexity: 86, category: "High-impact decision", text: "Review legal liability clauses in this contract and flag medical or security safety risks." }
+  ];
+
+  const LEXICONS = {
+    highRisk: [
+      "medical", "medicine", "diagnose", "diagnosis", "diagnostic", "treatment", "dosage",
+      "legal", "lawsuit", "contract", "liability", "indemnification", "fiduciary", "regulatory",
+      "financial", "investment", "investing", "emergency", "suicide", "self-harm",
+      "exploit", "vulnerability", "clinical"
+    ],
+    frontierScience: [
+      "riemann", "hypothesis", "conjecture", "millennium", "navier", "stokes", "yang-mills",
+      "poincare", "fermat", "goldbach", "collatz", "godel", "incompleteness", "zeta",
+      "manifold", "cohomology", "topology", "galois", "hilbert", "banach", "sobolev",
+      "stochastic", "hamiltonian", "lagrangian", "quantum", "relativity", "schrodinger",
+      "dirac", "einstein", "black-scholes", "bellman", "fokker-planck", "byzantine",
+      "paxos", "raft", "hindley-milner", "snark", "cryptographic", "conformal",
+      "eigenvalue", "undecidable", "turing", "axioms", "axiomatic", "homology",
+      "analytic", "continuation", "variational", "thermodynamics", "electrodynamics",
+      "chromodynamics", "np-hard", "np-complete"
+    ],
+    math: [
+      "math", "mathematics", "solve", "calculate", "equation", "equations", "proof", "prove",
+      "derive", "derivation", "theorem", "lemma", "corollary", "probability", "statistics",
+      "integral", "derivative", "matrix", "regression", "optimization", "optimize", "optimise",
+      "variance", "determinant", "gradient", "asymptotic", "convergence", "prime", "primes",
+      "calculus", "algebra", "differential", "fourier", "laplace", "polynomial", "distribution"
+    ],
+    coding: [
+      "code", "coding", "program", "programming", "debug", "debugging", "bug", "function",
+      "algorithm", "algorithms", "sql", "postgres", "postgresql", "api", "script", "compiler",
+      "typescript", "javascript", "python", "rust", "java", "architecture", "refactor",
+      "regex", "database", "docker", "kubernetes", "async", "concurrency", "lock-free",
+      "distributed", "microservice", "redis", "nginx", "react", "graphql", "oauth", "cors",
+      "memory", "kernel", "thread", "mutex", "deadlock", "pipeline"
+    ],
+    research: [
+      "research", "sources", "cite", "citation", "evidence", "compare", "contrast",
+      "tradeoffs", "trade-offs", "literature", "evaluate", "analyze", "analyse", "investigate",
+      "benchmark", "synthesize", "assumptions", "methodology", "confounders", "empirical"
+    ],
+    reasoning: [
+      "step-by-step", "reason", "reasoning", "plan", "strategy", "multi-step",
+      "complicated", "complex", "architect", "migration", "design", "rubric",
+      "rigorous", "rigorously", "principles", "fundamental", "counterexample", "formal"
+    ],
+    writing: [
+      "write", "rewrite", "draft", "edit", "summarize", "summarise", "email", "story",
+      "essay", "tone", "translate", "proofread", "paragraph", "grammar", "synonyms", "checklist"
+    ]
+  };
+
+  const PHRASES = {
+    highRisk: /\b(financial advice|tax advice|self[- ]harm|security exploit|drug dosage|blood thinner|safety risk|safety hazard|patient safety|safety[- ]critical|life[- ]threatening)\b/i,
+    constraints: /\b(must|exactly|unless|while|at least|no more than|in order to|given that|subject to|constraints?|without downtime)\b/i,
+    openProblem: /\b(p\s*(?:vs\.?|versus|=)\s*np|ri?h?e+m+a+n+|n+a+v+i+e+r|g+o+d+e+l|y+a+n+g[- ]m+i+l+l+s|black[- ]scholes|first\s+principles?)\b/i,
+    multiPart: /\b(and then|also|plus|first|second|finally|step\s*\d)\b/gi,
+    codeSyntax: /```|=>|\bfunction\b|\bdef\s+\w+|\bSELECT\b.+\bFROM\b|\bclass\s+\w+|\basync\b/i
+  };
+
   const $ = id => document.getElementById(id);
 
   let selectedTier = "auto";
@@ -39,97 +107,287 @@
   let sessionTokens = 0;
   const conversation = [];
 
-  const patterns = {
-    highRisk: /\b(medical|medicine|diagnos(?:e|is|tic)|treatment|dosage|legal|lawsuit|contract|financial advice|invest(?:ment|ing)|tax advice|safety|emergency|suicid|self[- ]harm|security exploit|vulnerability)\b/i,
-    coding: /\b(code|coding|program|programming|debug|bug|function|algorithm|sql|api|script|compiler|typescript|javascript|python|rust|java|architecture|refactor|stack trace|regex|database|docker|kubernetes)\b/i,
-    math: /\b(math|calculate|equation|proof|probability|statistics|integral|derivative|matrix|regression|optimization|optimi[sz]e|theorem|eigenvalue)\b/i,
-    research: /\b(research|sources|cite|citation|evidence|compare|contrast|trade[- ]?offs|literature|evaluate|analy[sz]e|investigate|benchmark)\b/i,
-    reasoning: /\b(step[- ]by[- ]step|reason|reasoning|derive|prove|plan|strategy|multi[- ]step|why|root cause|complicated|complex|architect)\b/i,
-    writing: /\b(write|rewrite|draft|edit|summari[sz]e|email|story|essay|tone|translate|proofread|copy)\b/i,
-    constraints: /\b(must|exactly|unless|while|at least|no more than|in order to|given that|subject to|constraints?|without)\b/i
-  };
+  // Pre-indexed anchor vectors for typo-tolerant n-gram + word cosine kNN
+  let indexedAnchors = [];
+
+  function damerauLevenshtein(a, b, maxDist) {
+    const la = a.length;
+    const lb = b.length;
+    if (Math.abs(la - lb) > maxDist) return maxDist + 1;
+    if (a === b) return 0;
+
+    const dp = Array.from({ length: la + 1 }, () => new Array(lb + 1).fill(0));
+    for (let i = 0; i <= la; i++) dp[i][0] = i;
+    for (let j = 0; j <= lb; j++) dp[0][j] = j;
+
+    for (let i = 1; i <= la; i++) {
+      let rowMin = maxDist + 1;
+      for (let j = 1; j <= lb; j++) {
+        const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+        let val = Math.min(
+          dp[i - 1][j] + 1,
+          dp[i][j - 1] + 1,
+          dp[i - 1][j - 1] + cost
+        );
+        if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+          val = Math.min(val, dp[i - 2][j - 2] + 1);
+        }
+        dp[i][j] = val;
+        if (val < rowMin) rowMin = val;
+      }
+      if (rowMin > maxDist) return maxDist + 1;
+    }
+    return dp[la][lb];
+  }
+
+  function tokenize(text) {
+    return (String(text || "").toLowerCase().match(/[\p{L}\p{N}_'-]+/gu) || []);
+  }
+
+  function matchLexicon(words, lexicon) {
+    const matched = [];
+    for (const term of lexicon) {
+      let hit = false;
+      for (const word of words) {
+        if (word === term) {
+          hit = true;
+          break;
+        }
+        if (term.length >= 5 && word.length >= 4) {
+          const allowed = term.length >= 9 && word[0] === term[0] ? 2 : 1;
+          if (damerauLevenshtein(word, term, allowed) <= allowed) {
+            hit = true;
+            break;
+          }
+        }
+      }
+      if (hit) matched.push(term);
+    }
+    return matched;
+  }
+
+  function hasFuzzyPair(words, firstTerm, secondTerm) {
+    const hasFirst = words.some(w => w === firstTerm || (w.length >= 4 && damerauLevenshtein(w, firstTerm, 1) <= 1));
+    const hasSecond = words.some(w => w === secondTerm || (w.length >= 5 && damerauLevenshtein(w, secondTerm, 2) <= 2));
+    return hasFirst && hasSecond;
+  }
+
+  function buildFeatureVector(text) {
+    const map = new Map();
+    const words = tokenize(text);
+
+    for (const w of words) {
+      if (w.length < 2) continue;
+      const wKey = "w:" + w;
+      map.set(wKey, (map.get(wKey) || 0) + 1.5);
+
+      if (w.length >= 4) {
+        const padded = "^" + w + "$";
+        for (let i = 0; i <= padded.length - 3; i++) {
+          const gram = "g:" + padded.slice(i, i + 3);
+          map.set(gram, (map.get(gram) || 0) + 0.65);
+        }
+      }
+    }
+
+    let normSq = 0;
+    for (const v of map.values()) normSq += v * v;
+    const norm = Math.sqrt(normSq) || 1;
+    return { map, norm };
+  }
+
+  function sparseCosine(a, b) {
+    if (!a || !b || a.map.size === 0 || b.map.size === 0) return 0;
+    const [small, large] = a.map.size <= b.map.size ? [a, b] : [b, a];
+    let dot = 0;
+    for (const [key, val] of small.map.entries()) {
+      const other = large.map.get(key);
+      if (other !== undefined) dot += val * other;
+    }
+    return dot / (a.norm * b.norm);
+  }
+
+  function indexAnchors(list) {
+    if (!Array.isArray(list) || !list.length) return;
+    indexedAnchors = list
+      .filter(item => item && typeof item.text === "string" && item.text.trim())
+      .map(item => ({
+        tier: item.tier || "good",
+        complexity: Number(item.complexity) || 50,
+        category: item.category || "General question",
+        text: item.text,
+        vec: buildFeatureVector(item.text)
+      }));
+  }
+
+  function scoreWithAnchors(prompt) {
+    if (!indexedAnchors.length) return null;
+    const qVec = buildFeatureVector(prompt);
+    const ranked = indexedAnchors
+      .map(anchor => ({ anchor, sim: sparseCosine(qVec, anchor.vec) }))
+      .sort((a, b) => b.sim - a.sim)
+      .slice(0, 5);
+
+    const top = ranked[0];
+    if (!top || top.sim < 0.14) return null;
+
+    let wComplexity = 0;
+    let wTotal = 0;
+    const tierWeights = { low: 0, good: 0, best: 0 };
+
+    ranked.forEach(({ anchor, sim }) => {
+      if (sim < 0.10) return;
+      const w = sim * sim;
+      wComplexity += w * anchor.complexity;
+      wTotal += w;
+      tierWeights[anchor.tier] = (tierWeights[anchor.tier] || 0) + w;
+    });
+
+    if (!wTotal) return null;
+
+    const predictedComplexity = wComplexity / wTotal;
+    const bestTier = Object.entries(tierWeights).sort((a, b) => b[1] - a[1])[0][0];
+
+    return {
+      predictedComplexity,
+      topSimilarity: top.sim,
+      topAnchor: top.anchor,
+      suggestedTier: bestTier
+    };
+  }
 
   function analysePrompt(raw) {
-    const prompt = raw.trim();
+    const prompt = String(raw || "").trim();
     if (!prompt) return null;
 
-    const words = prompt.match(/[\p{L}\p{N}_'-]+/gu) || [];
-    const multiPartCount = (prompt.match(/\b(and then|also|plus|first|second|finally|step\s*\d)\b/gi) || []).length;
-    const hasCodeFence = /```|=>|\bfunction\b|\bdef\s+\w+|\bSELECT\b.+\bFROM\b/i.test(prompt);
-    const signals = [];
-    let score = 14;
+    const words = tokenize(prompt);
+    const multiPartCount = (prompt.match(PHRASES.multiPart) || []).length;
+    const hasCodeSyntax = PHRASES.codeSyntax.test(prompt);
 
-    const hit = {
-      highRisk: patterns.highRisk.test(prompt),
-      coding: patterns.coding.test(prompt) || hasCodeFence,
-      math: patterns.math.test(prompt),
-      research: patterns.research.test(prompt),
-      reasoning: patterns.reasoning.test(prompt),
-      writing: patterns.writing.test(prompt),
-      constraints: patterns.constraints.test(prompt)
+    const hits = {
+      highRisk: matchLexicon(words, LEXICONS.highRisk),
+      frontierScience: matchLexicon(words, LEXICONS.frontierScience),
+      math: matchLexicon(words, LEXICONS.math),
+      coding: matchLexicon(words, LEXICONS.coding),
+      research: matchLexicon(words, LEXICONS.research),
+      reasoning: matchLexicon(words, LEXICONS.reasoning),
+      writing: matchLexicon(words, LEXICONS.writing)
     };
 
-    if (hit.highRisk) {
-      score += 36;
+    const isHighRisk = hits.highRisk.length > 0 || PHRASES.highRisk.test(prompt);
+    const hasFirstPrinciples =
+      hasFuzzyPair(words, "first", "principles") ||
+      hasFuzzyPair(words, "first", "principle") ||
+      hasFuzzyPair(words, "from", "scratch");
+    const isOpenProblem = PHRASES.openProblem.test(prompt) || hits.frontierScience.length >= 2 ||
+      (hits.frontierScience.length >= 1 && (hits.math.length >= 1 || hasFirstPrinciples || hits.reasoning.length >= 1));
+    const isFrontier = isOpenProblem || hits.frontierScience.length >= 1;
+    const isCoding = hits.coding.length > 0 || hasCodeSyntax;
+    const isMath = hits.math.length > 0;
+    const isResearch = hits.research.length > 0;
+    const isReasoning = hits.reasoning.length > 0 || hasFirstPrinciples;
+    const isWriting = hits.writing.length > 0;
+    const hasConstraints = PHRASES.constraints.test(prompt);
+
+    const signals = [];
+    let heuristicScore = 14;
+
+    if (isHighRisk) {
+      heuristicScore += 38;
       signals.push("High-impact topic");
     }
-    if (hit.coding) {
-      score += 24;
+    if (isOpenProblem) {
+      heuristicScore += 56;
+      signals.push("Open problem / frontier derivation");
+    } else if (isFrontier) {
+      heuristicScore += 38;
+      signals.push("Advanced science or theory");
+    }
+    if (hasFirstPrinciples) {
+      heuristicScore += 18;
+      signals.push("First-principles reasoning");
+    }
+    if (isCoding) {
+      heuristicScore += 24 + Math.min(14, (hits.coding.length - 1) * 5);
       signals.push("Code or systems");
     }
-    if (hit.math) {
-      score += 22;
-      signals.push("Quantitative analysis");
+    if (isMath) {
+      heuristicScore += 22 + Math.min(12, (hits.math.length - 1) * 4);
+      signals.push("Mathematical reasoning");
     }
-    if (hit.research) {
-      score += 17;
+    if (isResearch) {
+      heuristicScore += 17;
       signals.push("Evidence & comparison");
     }
-    if (hit.reasoning) {
-      score += 15;
+    if (isReasoning && !hasFirstPrinciples) {
+      heuristicScore += 15;
       signals.push("Multi-step reasoning");
     }
-    if (hit.constraints) {
-      score += 10;
+    if (hasConstraints) {
+      heuristicScore += 10;
       signals.push("Explicit constraints");
     }
     if (words.length > 28) {
-      score += 8;
+      heuristicScore += 8;
       signals.push("Longer context");
     }
     if (words.length > 70) {
-      score += 8;
+      heuristicScore += 8;
       signals.push("Detailed prompt");
     }
     if (multiPartCount > 1) {
-      score += 8;
+      heuristicScore += 8;
       signals.push("Multi-part request");
+    }
+
+    // Blend with character 3-gram + word k-NN anchor similarity
+    const anchorMatch = scoreWithAnchors(prompt);
+    let score = heuristicScore;
+
+    if (anchorMatch) {
+      const confidence = Math.min(0.62, Math.max(0.22, anchorMatch.topSimilarity * 1.15));
+      const blended = heuristicScore * (1 - confidence) + anchorMatch.predictedComplexity * confidence;
+      // Preserve strong frontier/high-risk signals if heuristic already detected deep complexity
+      score = (isOpenProblem || isHighRisk)
+        ? Math.max(heuristicScore, blended)
+        : Math.round(blended);
+
+      if (anchorMatch.topSimilarity >= 0.22) {
+        const tierName = anchorMatch.suggestedTier === "best" ? "Best" : anchorMatch.suggestedTier === "good" ? "Good" : "Low";
+        signals.push(`Nearest anchor: ${tierName} (${Math.round(anchorMatch.topSimilarity * 100)}%)`);
+      }
     }
 
     let type = "General question";
     let explanation = "Direct request with few visible reasoning dependencies.";
 
-    if (hit.highRisk) {
+    if (isHighRisk) {
       type = "High-impact decision";
       explanation = "Touches a high-stakes domain; routes to the strongest tier and recommends verifying with a qualified source.";
-    } else if (hit.coding) {
+    } else if (isFrontier) {
+      type = "Frontier math & science";
+      explanation = "Involves deep theoretical proofs, open problems, or first-principles mathematical derivation.";
+    } else if (isCoding) {
       type = "Software & systems";
-      explanation = "Contains engineering, debugging, or code-structure cues.";
-    } else if (hit.math) {
+      explanation = "Contains engineering, debugging, or systems-design cues.";
+    } else if (isMath) {
       type = "Math & analysis";
-      explanation = "Includes quantitative calculation or formal reasoning cues.";
-    } else if (hit.research) {
+      explanation = "Includes quantitative calculation, proof, or formal analysis cues.";
+    } else if (isResearch) {
       type = "Research & comparison";
-      explanation = "Asks to weigh evidence, trade-offs, or assumptions.";
-    } else if (hit.reasoning) {
+      explanation = "Asks to weigh evidence, trade-offs, or underlying assumptions.";
+    } else if (isReasoning) {
       type = "Reasoning & planning";
       explanation = "Suggests multi-step deduction or structured planning.";
-    } else if (hit.writing) {
+    } else if (isWriting) {
       type = "Writing & language";
       explanation = "Focused on drafting, rewriting, or summarization.";
+    } else if (anchorMatch && anchorMatch.topSimilarity >= 0.30) {
+      type = anchorMatch.topAnchor.category;
+      explanation = `Matched ${anchorMatch.topAnchor.category.toLowerCase()} routing anchors via typo-tolerant similarity.`;
     }
 
-    score = Math.max(8, Math.min(100, score));
+    score = Math.max(8, Math.min(100, Math.round(score)));
     const estInputTokens = Math.max(12, Math.round(prompt.length / 3.8) + 48);
 
     return {
@@ -140,14 +398,16 @@
       signals: signals.length ? signals.slice(0, 5) : ["Direct request"],
       type,
       explanation,
-      highRisk: hit.highRisk,
+      highRisk: isHighRisk,
+      frontier: isOpenProblem,
+      anchorMatch,
       estInputTokens
     };
   }
 
   function chooseTier(analysis, accuracy) {
     if (!analysis) return "low";
-    if (analysis.highRisk) return "best";
+    if (analysis.highRisk || analysis.frontier) return "best";
     if (accuracy >= 99) return "best";
 
     const pressure = Math.max(-10, Math.min(20, (accuracy - 85) * 0.75));
@@ -309,7 +569,8 @@
         signals.replaceChildren();
         analysis.signals.forEach(signal => {
           const chip = document.createElement("span");
-          chip.className = signal === "High-impact topic" ? "signal-chip is-alert" : "signal-chip";
+          const isAlert = signal === "High-impact topic" || signal === "Open problem / frontier derivation";
+          chip.className = isAlert ? "signal-chip is-alert" : "signal-chip";
           chip.textContent = signal;
           signals.appendChild(chip);
         });
@@ -416,8 +677,6 @@
   }
 
   function buildPayloadMessages(nextPrompt) {
-    // Keep at most 11 prior messages + 1 new user prompt = 12 total,
-    // and ensure the sequence always begins with a user message.
     const combined = [...conversation, { role: "user", content: nextPrompt }];
     let sliced = combined.slice(-12);
     while (sliced.length > 1 && sliced[0].role !== "user") {
@@ -448,6 +707,19 @@
       syncTierCardsFromConfig();
       updateTierSelection();
     } catch (_) { /* keep defaults */ }
+  }
+
+  async function loadAnchors() {
+    indexAnchors(FALLBACK_ANCHORS);
+    try {
+      const response = await fetch("data/routing-anchors.json", { cache: "no-store" });
+      if (!response.ok) return;
+      const data = await response.json();
+      if (Array.isArray(data) && data.length) {
+        indexAnchors(data);
+        updateReadout();
+      }
+    } catch (_) { /* keep fallback anchors */ }
   }
 
   async function checkApi() {
@@ -500,16 +772,24 @@
     $("answer-zone").hidden = false;
 
     addMessage("user", text);
-    const previewBody = [
+    const lines = [
       `**Selected route:** ${cfg.name} (${cfg.model})`,
       `**Detected task:** ${analysis.type} — ${analysis.explanation}`,
-      `**Complexity score:** ${analysis.score}/100 (${analysis.level}) · Signals: ${analysis.signals.join(", ")}`,
+      `**Complexity score:** ${analysis.score}/100 (${analysis.level}) · Signals: ${analysis.signals.join(", ")}`
+    ];
+
+    if (analysis.anchorMatch && analysis.anchorMatch.topSimilarity >= 0.18) {
+      const a = analysis.anchorMatch.topAnchor;
+      lines.push(`**Closest calibration anchor:** "${a.text}" (${a.tier.toUpperCase()} tier, ${Math.round(analysis.anchorMatch.topSimilarity * 100)}% match)`);
+    }
+
+    lines.push(
       `**Estimated request cost:** ~${money(estCost)} (${estIn} est. input / ${estOut} est. output tokens)${tierKey !== "best" ? ` — saves ~${savingsPct.toFixed(0)}% vs. Best` : ""}.`,
       "",
       "Live model completion is disabled in offline preview. Configure `OPENROUTER_API_KEY` and `WARRANTY_DEMO_TOKEN` on Vercel to receive live answers."
-    ].join("\n");
+    );
 
-    addMessage("assistant", previewBody, { copyable: true });
+    addMessage("assistant", lines.join("\n"), { copyable: true });
     $("try-usage").textContent = "Offline preview — no external API call was made.";
   }
 
@@ -524,6 +804,7 @@
 
     readStoredCode();
     syncTierCardsFromConfig();
+    loadAnchors();
     loadPrices();
     checkApi();
     updateReadout();
@@ -707,4 +988,10 @@
       }
     });
   });
+
+  window.LiveRouter = {
+    analysePrompt,
+    chooseTier,
+    indexAnchors
+  };
 })();

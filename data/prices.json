@@ -3,17 +3,32 @@
   "currency": "USD",
   "low": {
     "id": "openai/gpt-oss-20b",
+    "label": "GPT-OSS 20B",
     "in_per_1m": 0.018,
     "out_per_1m": 0.09
   },
   "good": {
     "id": "openai/gpt-6-luna",
+    "label": "GPT-6 Luna",
     "in_per_1m": 0.10,
     "out_per_1m": 0.50
   },
   "best": {
     "id": "openai/gpt-6-astra",
+    "label": "GPT-6 Astra",
     "in_per_1m": 10,
     "out_per_1m": 50
+  },
+  "benchmark": {
+    "cheap": {
+      "id": "openai/gpt-oss-20b",
+      "in_per_1m": 0.075,
+      "out_per_1m": 0.30
+    },
+    "frontier": {
+      "id": "openai/gpt-oss-120b",
+      "in_per_1m": 0.15,
+      "out_per_1m": 0.60
+    }
   }
 }

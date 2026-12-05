@@ -17,7 +17,7 @@
     requestedEps: 8,
     lastNormalEps: 8,
     mode: "normal",
-    useVerify: true,
+    useVerify: false,
     useCache: true,
     tau: 1.01,
     train: [],
@@ -142,7 +142,7 @@
     const frontierFraction = clamp01(raw.pctFrontier);
     const regressionFraction = clamp01(raw.regressionRate);
 
-    const costSavedPercent = frontierCost > 0 ? Math.max(0, (1 - totalCost / frontierCost) * 100) : 0;
+    const costSavedPercent = frontierCost > 0 ? (1 - totalCost / frontierCost) * 100 : 0;
     const overheadPercent = frontierCost > 0 ? ((Number(raw.overheadCost) || 0) / frontierCost) * 100 : 0;
 
     return {

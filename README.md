@@ -247,23 +247,23 @@ If no threshold can be certified, WARRANTY refuses to optimise and routes traffi
 
 ## Benchmark
 
-The current benchmark is designed around 500 queries:
+The current benchmark contains **600 queries**:
 
 | Slice            | Queries |
 | ---------------- | ------: |
-| Math             |     200 |
-| Multiple Choice  |     200 |
-| Customer Support |     100 |
-| Total            |     500 |
+| Math             |     240 |
+| Multiple Choice  |     240 |
+| Customer Support |     120 |
+| Total            |     600 |
 
 The data is divided into:
 
 | Split       | Queries |
 | ----------- | ------: |
-| Train       |     150 |
-| Calibration |     175 |
-| Test        |     175 |
-| Total       |     500 |
+| Train       |     180 |
+| Calibration |     210 |
+| Test        |     210 |
+| Total       |     600 |
 
 The train split is used for the kNN difficulty estimator.
 
@@ -349,13 +349,14 @@ The project includes a simulated drift mode demonstrating this behaviour.
 
 ## Implementation
 
-WARRANTY is a responsive model-routing interface with an interactive 3D route visual, a transparent question scan, and three live model tiers. The scan labels task cues and estimates complexity; it is a lightweight heuristic, not a calibrated accuracy predictor. The user can set an accuracy preference or choose a tier manually.
+WARRANTY combines a clean three-tier live router with the full offline Statistical Certification Lab in one interface. In the live router, a local heuristic scans task cues and estimates complexity before any request leaves the browser. In the Certification Lab, the offline 600-query benchmark evaluates Clopper-Pearson thresholds, Pareto trade-offs, ablations, Wilson 95% CI live drift auditing, and kNN decision traces.
 
 ### Frontend
 
-* HTML, custom CSS, and vanilla JavaScript
-* CSS 3D and motion effects with reduced-motion support
-* Vercel Function at `api/chat.js`
+* HTML, custom CSS (`css/studio.css`), and zero-dependency vanilla JavaScript
+* Custom HiDPI Canvas Pareto frontier chart and Wilson 95% CI audit gauge
+* Interactive Decision Trace drawer and Guided Walkthrough mode
+* Vercel Function at `api/chat.js` with upstream timeouts and strict payload validation
 
 ### Data and Evaluation
 
@@ -429,8 +430,7 @@ warranty/
 │   ├── questions.json
 │   ├── bank.sample.json
 │   ├── bank.json
-│   ├── prices.json
-│   └── questions copy.json
+│   └── prices.json
 ```
 
 ---
@@ -545,18 +545,20 @@ The central idea is to treat the quality guarantee as **perishable** rather than
 
 ## Results
 
-Results from the final benchmark will be inserted below.
+Evaluated on the held-out **210-query test split** of `data/bank.json` at regression budget **ε = 8%** (`δ = 0.05`, learned certified threshold `τ = 0.9168`, calibration Clopper-Pearson upper bound `7.94% ≤ 8%`) using benchmark rates (`gpt-oss-20b` at `$0.075/$0.30` vs. `gpt-oss-120b` at `$0.15/$0.60` per 1M tokens):
 
 | Configuration             | Cost / 1K | Accuracy | Regression | Certified |
 | ------------------------- | --------: | -------: | ---------: | --------- |
-| Always Frontier           |         — |        — |          — | —         |
-| Always Cheap              |         — |        — |          — | —         |
-| Random 50/50              |         — |        — |          — | —         |
-| Length Heuristic          |         — |        — |          — | —         |
-| Fixed Threshold 0.7       |         — |        — |          — | —         |
-| WARRANTY                  |         — |        — |          — | —         |
-| WARRANTY + Verify         |         — |        — |          — | —         |
-| WARRANTY + Verify + Cache |         — |        — |          — | —         |
+| Always Frontier           |    $0.057 |    91.9% |       0.0% | Baseline  |
+| Always Cheap              |    $0.025 |    70.5% |      23.8% | No        |
+| Random 50/50              |    $0.041 |    79.5% |      13.3% | No        |
+| Length Heuristic          |    $0.040 |    80.5% |      13.8% | No        |
+| Fixed Threshold 0.7       |    $0.040 |    82.4% |      10.5% | No        |
+| WARRANTY (ε = 8%)         |    $0.053 |    89.5% |       2.4% | Yes       |
+| WARRANTY + Verify         |    $0.061 |    90.5% |       1.4% | Yes       |
+| WARRANTY + Verify + Cache |    $0.061 |    90.5% |       1.4% | Yes       |
+
+> Note: When the frontier-to-cheap price ratio is only 2×, running two extra cheap verification calls per cheap-routed query cuts regression from 2.4% to 1.4% but adds enough verification overhead to exceed the Always Frontier baseline cost. On steeper price spreads (such as the live tiers where Best is >100× Low), verification overhead becomes negligible relative to escalation savings.
 
 ---
 

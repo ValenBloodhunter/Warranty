@@ -199,7 +199,15 @@
       });
     });
 
-    // Baselines
+    // Baselines with clean non-overlapping label offsets
+    const labelOffsets = {
+      "Always Frontier": { dx: -8, dy: -8, align: "right", base: "bottom" },
+      "Always Cheap": { dx: 9, dy: 4, align: "left", base: "middle" },
+      "Fixed p-hat = 0.7": { dx: -9, dy: -6, align: "right", base: "bottom" },
+      "Length Heuristic": { dx: 9, dy: 1, align: "left", base: "middle" },
+      "Random 50/50": { dx: 9, dy: 13, align: "left", base: "top" }
+    };
+
     ctx.font = '500 11px "IBM Plex Sans", system-ui, sans-serif';
     paretoState.baselines.forEach(b => {
       const costPer1k = Number(b.costPer1k ?? b.x);
@@ -208,7 +216,7 @@
       const py = sy(accuracy);
 
       ctx.beginPath();
-      ctx.arc(px, py, 5, 0, Math.PI * 2);
+      ctx.arc(px, py, 4.5, 0, Math.PI * 2);
       ctx.fillStyle = PALETTE.baseline;
       ctx.fill();
       ctx.lineWidth = 1.5;
@@ -220,11 +228,17 @@
         .replace("Fixed p-hat = 0.7", "Fixed 0.7")
         .replace("Always ", "");
 
-      const alignRight = px > pad.left + plotW * 0.75;
+      const pos = labelOffsets[b.name] || {
+        dx: px > pad.left + plotW * 0.72 ? -8 : 8,
+        dy: -6,
+        align: px > pad.left + plotW * 0.72 ? "right" : "left",
+        base: "bottom"
+      };
+
       ctx.fillStyle = PALETTE.label;
-      ctx.textAlign = alignRight ? "right" : "left";
-      ctx.textBaseline = "bottom";
-      ctx.fillText(shortName, alignRight ? px - 8 : px + 8, py - 5);
+      ctx.textAlign = pos.align;
+      ctx.textBaseline = pos.base;
+      ctx.fillText(shortName, px + pos.dx, py + pos.dy);
 
       plotted.push({
         label: b.name || "Baseline",

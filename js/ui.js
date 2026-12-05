@@ -202,8 +202,8 @@
     state.certification = result;
 
     const detailText =
-      `τ = ${state.tau.toFixed(3)} · cal n = ${result.n} · ` +
-      `failures = ${result.failures} · upper bound = ${(result.risk * 100).toFixed(2)}% ≤ ${state.eps}% (δ = ${result.delta})`;
+      `τ = ${state.tau.toFixed(3)} · ${result.failures}/${result.n} cal failures · ` +
+      `95% bound ${(result.risk * 100).toFixed(2)}% ≤ ${state.eps}%`;
 
     setStamp("certified", "Certified (95% CI)", detailText);
   }
@@ -353,7 +353,7 @@
         name: "WARRANTY (route only)",
         res: routerSim(rows, state.tau, { verify: false, cache: false }),
         certified: isCert ? "Yes" : "Refused",
-        highlight: !state.useVerify && !state.useCache
+        highlight: !state.useVerify
       },
       {
         name: "WARRANTY + Verify",

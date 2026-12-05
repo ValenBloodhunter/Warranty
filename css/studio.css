@@ -366,11 +366,11 @@ textarea:focus-visible {
 .control-pane {
   padding: 24px;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 .control-pane {
-  display: flex;
-  flex-direction: column;
   gap: 18px;
   background: #FAFBFD;
   border-left: 1px solid var(--border);
@@ -397,7 +397,8 @@ textarea:focus-visible {
 #try-prompt {
   display: block;
   width: 100%;
-  min-height: 152px;
+  flex: 1;
+  min-height: 176px;
   margin-top: 10px;
   padding: 14px 16px;
   resize: vertical;
@@ -1188,7 +1189,7 @@ input[type="range"] {
   flex-direction: column;
   align-items: flex-end;
   gap: 6px;
-  max-width: 380px;
+  max-width: 440px;
   text-align: right;
 }
 
@@ -1328,9 +1329,9 @@ input[type="range"] {
 }
 
 .flow-seg {
+  flex: 0 0 auto;
   height: 100%;
   width: 0;
-  transition: width 0.25s ease;
 }
 
 /* Lab Panels Grid */

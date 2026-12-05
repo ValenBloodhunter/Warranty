@@ -1,20 +1,41 @@
 (function () {
   "use strict";
 
-  const PALETTE = {
-    grid: "#E2E6EE",
-    axis: "#CBD5E1",
-    label: "#64748B",
-    ink: "#0F172A",
-    primary: "#1D4ED8",
-    primarySoft: "rgba(29, 78, 216, 0.14)",
-    certified: "#059669",
-    certifiedSoft: "rgba(5, 150, 105, 0.16)",
-    warning: "#D97706",
-    danger: "#DC2626",
-    baseline: "#64748B",
-    surface: "#FFFFFF"
-  };
+  function getPalette() {
+    const isDark = document.documentElement.dataset.theme === "dark";
+    if (isDark) {
+      return {
+        grid: "#243044",
+        axis: "#33425B",
+        label: "#94A3B8",
+        ink: "#F1F5F9",
+        primary: "#60A5FA",
+        primarySoft: "rgba(96, 165, 250, 0.2)",
+        certified: "#34D399",
+        certifiedSoft: "rgba(52, 211, 153, 0.2)",
+        warning: "#FBBF24",
+        danger: "#F87171",
+        baseline: "#94A3B8",
+        surface: "#131924"
+      };
+    }
+    return {
+      grid: "#E2E6EE",
+      axis: "#CBD5E1",
+      label: "#64748B",
+      ink: "#0F172A",
+      primary: "#1D4ED8",
+      primarySoft: "rgba(29, 78, 216, 0.14)",
+      certified: "#059669",
+      certifiedSoft: "rgba(5, 150, 105, 0.16)",
+      warning: "#D97706",
+      danger: "#DC2626",
+      baseline: "#64748B",
+      surface: "#FFFFFF"
+    };
+  }
+
+  let lastGaugeArgs = null;
 
   let paretoState = {
     curve: [],
@@ -74,6 +95,7 @@
     const canvas = document.getElementById("paretoChart");
     if (!canvas) return;
 
+    const PALETTE = getPalette();
     const { ctx, width, height } = setupCanvas(canvas);
     ctx.clearRect(0, 0, width, height);
 
@@ -358,9 +380,11 @@
   }
 
   function drawGauge(canvasOrId, value, maxValue, options) {
+    lastGaugeArgs = [canvasOrId, value, maxValue, options];
     const canvas = typeof canvasOrId === "string" ? document.getElementById(canvasOrId) : canvasOrId;
     if (!canvas) return;
 
+    const PALETTE = getPalette();
     options = options || {};
     const { ctx, width, height } = setupCanvas(canvas);
     ctx.clearRect(0, 0, width, height);
@@ -433,9 +457,19 @@
     ctx.fillText(eps !== null ? `budget ε = ${(eps * 100).toFixed(0)}%` : "rolling regression", cx, cy - 4);
   }
 
+  function redraw() {
+    renderPareto();
+    if (lastGaugeArgs) {
+      drawGauge.apply(null, lastGaugeArgs);
+    }
+  }
+
+  window.addEventListener("warranty:theme", redraw);
+
   window.Charts = {
     initPareto,
     updatePareto,
-    drawGauge
+    drawGauge,
+    redraw
   };
 })();

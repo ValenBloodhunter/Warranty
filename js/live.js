@@ -793,7 +793,39 @@
     $("try-usage").textContent = "Offline preview — no external API call was made.";
   }
 
+  function initThemeToggle() {
+    const toggle = $("theme-toggle");
+    const label = $("theme-toggle-label");
+    if (!toggle) return;
+
+    function applyTheme(theme, persist) {
+      const next = theme === "dark" ? "dark" : "light";
+      document.documentElement.dataset.theme = next;
+      const isDark = next === "dark";
+      toggle.setAttribute("aria-pressed", String(isDark));
+      toggle.setAttribute("aria-label", isDark ? "Switch to light mode" : "Switch to dark mode");
+      if (label) label.textContent = isDark ? "Light" : "Dark";
+
+      const meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute("content", isDark ? "#0C1017" : "#F7F8FA");
+
+      if (persist) {
+        try { localStorage.setItem("warranty-theme", next); } catch (_) {}
+      }
+      window.dispatchEvent(new CustomEvent("warranty:theme", { detail: next }));
+    }
+
+    const current = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+    applyTheme(current, false);
+
+    toggle.addEventListener("click", () => {
+      const isDark = document.documentElement.dataset.theme === "dark";
+      applyTheme(isDark ? "light" : "dark", true);
+    });
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
+    initThemeToggle();
     const prompt = $("try-prompt");
     const slider = $("accuracy-slider");
     const access = $("try-access-code");

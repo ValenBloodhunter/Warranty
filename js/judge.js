@@ -1,307 +1,87 @@
 (function () {
   "use strict";
 
-  const $ = id =>
-    document.getElementById(id);
+  const $ = id => document.getElementById(id);
 
   let running = false;
   let abortRequested = false;
   let startedAt = 0;
-
   let originalEpsilon = 8;
   let originalMode = "normal";
 
-
-  // ============================================================
-  // TIME HELPERS
-  // ============================================================
-
   function sleep(ms) {
-    return new Promise(
-      resolve =>
-        setTimeout(resolve, ms)
-    );
+    return new Promise(resolve => setTimeout(resolve, ms));
   }
-
 
   async function wait(ms) {
-    const pieces =
-      Math.ceil(ms / 200);
-
-    for (
-      let i = 0;
-      i < pieces;
-      i++
-    ) {
-      if (abortRequested) {
-        throw new Error(
-          "JUDGE_ABORT"
-        );
-      }
-
-      await sleep(
-        Math.min(
-          200,
-          ms - i * 200
-        )
-      );
+    const pieces = Math.ceil(ms / 150);
+    for (let i = 0; i < pieces; i++) {
+      if (abortRequested) throw new Error("JUDGE_ABORT");
+      await sleep(Math.min(150, ms - i * 150));
     }
   }
-
-
-  // ============================================================
-  // CAPTION
-  // ============================================================
 
   function caption(text) {
-    const element =
-      $("judge-caption");
-
-    if (!element) {
-      return;
-    }
-
-    element.textContent =
-      text;
-
-    element.classList.remove(
-      "hidden"
-    );
+    const element = $("judge-caption");
+    if (!element) return;
+    element.textContent = text;
+    element.hidden = false;
   }
-
 
   function hideCaption() {
-    const element =
-      $("judge-caption");
-
-    if (element) {
-      element.classList.add(
-        "hidden"
-      );
-    }
+    const element = $("judge-caption");
+    if (element) element.hidden = true;
   }
-
-
-  // ============================================================
-  // MODE
-  // ============================================================
 
   async function setMode(mode) {
-    const select =
-      $("criticalityMode");
-
-    if (!select) {
-      return;
-    }
-
-    select.value =
-      mode;
-
-    select.dispatchEvent(
-      new Event(
-        "change",
-        {
-          bubbles: true
-        }
-      )
-    );
-
-    await wait(500);
+    const select = $("criticalityMode");
+    if (!select) return;
+    select.value = mode;
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    await wait(350);
   }
-
-
-  // ============================================================
-  // EPSILON
-  // ============================================================
 
   async function setEpsilon(value) {
-    const slider =
-      $("epsSlider");
-
-    if (!slider) {
-      return;
+    const slider = $("epsSlider");
+    if (!slider) return;
+    slider.value = String(value);
+    slider.dispatchEvent(new Event("input", { bubbles: true }));
+    if (window.UI && typeof window.UI.renderNow === "function") {
+      await window.UI.renderNow();
     }
-
-    slider.value =
-      String(value);
-
-    slider.dispatchEvent(
-      new Event(
-        "input",
-        {
-          bubbles: true
-        }
-      )
-    );
-
-
-    /*
-      Your UI exposes renderNow(),
-      so force a clean render too.
-    */
-
-    if (
-      window.UI &&
-      typeof UI.renderNow ===
-        "function"
-    ) {
-      await UI.renderNow();
-    }
-
-
-    await wait(500);
+    await wait(350);
   }
 
-
-  // ============================================================
-  // REPLAY STATE WAIT
-  // ============================================================
-
-  async function waitForReplay(
-    condition,
-    timeout = 15000
-  ) {
-    const start =
-      Date.now();
-
-    while (
-      Date.now() - start <
-      timeout
-    ) {
-      if (abortRequested) {
-        throw new Error(
-          "JUDGE_ABORT"
-        );
+  async function waitForReplay(condition, timeout = 12000) {
+    const start = Date.now();
+    while (Date.now() - start < timeout) {
+      if (abortRequested) throw new Error("JUDGE_ABORT");
+      if (window.Replay && typeof window.Replay.getState === "function") {
+        if (condition(window.Replay.getState())) return true;
       }
-
-
-      if (
-        window.Replay &&
-        typeof Replay.getState ===
-          "function"
-      ) {
-        const state =
-          Replay.getState();
-
-        if (condition(state)) {
-          return true;
-        }
-      }
-
-
-      await sleep(250);
+      await sleep(200);
     }
-
-
     return false;
   }
 
-
-  // ============================================================
-  // SAVE USER SETTINGS
-  // ============================================================
-
-  function saveOriginalState() {
-    const slider =
-      $("epsSlider");
-
-    const mode =
-      $("criticalityMode");
-
-
-    originalEpsilon =
-      Number(
-        slider?.value
-      ) || 8;
-
-
-    originalMode =
-      mode?.value ||
-      "normal";
-  }
-
-
-  // ============================================================
-  // BUTTON
-  // ============================================================
-
   function updateButton() {
-    const button =
-      $("judge-mode-btn");
-
-    if (!button) {
-      return;
-    }
-
-
-    button.textContent =
-      running
-        ? "■ Stop Judge Mode"
-        : "▶ Judge Mode";
+    const button = $("judge-mode-btn");
+    if (!button) return;
+    button.textContent = running ? "Stop walkthrough" : "Guided walkthrough";
+    button.setAttribute("aria-pressed", String(running));
   }
-
-
-  // ============================================================
-  // ABORT
-  // ============================================================
 
   function requestAbort() {
-    if (!running) {
-      return;
-    }
-
-
-    /*
-      Prevent the same click that starts
-      Judge Mode from instantly aborting it.
-    */
-
-    if (
-      Date.now() -
-      startedAt <
-      2000
-    ) {
-      return;
-    }
-
-
+    if (!running) return;
+    if (Date.now() - startedAt < 800) return;
     abortRequested = true;
   }
 
-
-  // ============================================================
-  // HIGHLIGHT
-  // ============================================================
-
-  function highlight(
-    element,
-    duration = 4000
-  ) {
-    if (!element) {
-      return;
-    }
-
-
-    element.style.transition =
-      "box-shadow 250ms ease";
-
-    element.style.boxShadow =
-      "0 0 0 2px rgba(255,255,255,0.18), 0 0 35px rgba(59,130,246,0.18)";
-
-
-    setTimeout(
-      () => {
-        element.style.boxShadow =
-          "";
-      },
-      duration
-    );
+  function highlight(element, duration = 3500) {
+    if (!element) return;
+    element.classList.add("is-spotlight");
+    setTimeout(() => element.classList.remove("is-spotlight"), duration);
   }
-
-
-  // ============================================================
-  // MAIN DEMO
-  // ============================================================
 
   async function runJudgeMode() {
     if (running) {
@@ -309,383 +89,92 @@
       return;
     }
 
+    const labSection = $("lab");
+    if (labSection) {
+      labSection.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
 
     running = true;
     abortRequested = false;
     startedAt = Date.now();
 
-    saveOriginalState();
-
+    originalEpsilon = Number($("epsSlider")?.value) || 8;
+    originalMode = $("criticalityMode")?.value || "normal";
     updateButton();
 
-
     try {
+      caption("1/6 · Starting with an 8% quality-regression budget at 95% statistical confidence.");
+      await setMode("normal");
+      await setEpsilon(8);
+      await wait(3200);
 
-      // ========================================================
-      // STAGE 1 — NORMAL CERTIFIED POLICY
-      // ========================================================
+      caption("2/6 · Tightening ε to 1%: when evidence is insufficient, WARRANTY refuses and routes 100% to frontier.");
+      await setEpsilon(1);
+      await wait(3400);
 
-      caption(
-        "1/8 • Start with a practical 8% quality-regression budget."
-      );
-
-      await setMode(
-        "normal"
-      );
-
-      await setEpsilon(
-        8
-      );
-
-      await wait(
-        7000
-      );
-
-
-      // ========================================================
-      // STAGE 2 — STRICT POLICY / REFUSAL
-      // ========================================================
-
-      caption(
-        "2/8 • Tighten the guarantee. WARRANTY becomes conservative rather than guessing."
-      );
-
-      await setEpsilon(
-        1
-      );
-
-      await wait(
-        7000
-      );
-
-
-      // ========================================================
-      // STAGE 3 — EPSILON SWEEP
-      // ========================================================
-
-      caption(
-        "3/8 • Sweep ε to expose the cost-vs-accuracy trade-off."
-      );
-
-
-      const sweep = [
-        3,
-        5,
-        8,
-        11,
-        14,
-        17,
-        20,
-        25
-      ];
-
-
-      for (
-        const eps of sweep
-      ) {
-        await setEpsilon(
-          eps
-        );
-
-        await wait(
-          1300
-        );
+      caption("3/6 · Sweeping ε from 3% to 25% to trace the certified cost-vs-accuracy Pareto frontier.");
+      const paretoWrap = $("paretoChart")?.closest(".lab-panel");
+      highlight(paretoWrap, 7500);
+      for (const eps of [3, 5, 8, 12, 16, 20, 25]) {
+        await setEpsilon(eps);
+        await wait(750);
       }
 
-
-      // ========================================================
-      // STAGE 4 — PARETO
-      // ========================================================
-
-      caption(
-        "4/8 • The Pareto frontier shows the best cost/accuracy operating points."
-      );
-
-
-      const pareto =
-        $("paretoChart");
-
-      highlight(
-        pareto?.parentElement
-      );
-
-
-      await wait(
-        7000
-      );
-
-
-      // ========================================================
-      // RETURN TO 8%
-      // ========================================================
-
-      await setEpsilon(
-        8
-      );
-
-
-      // ========================================================
-      // STAGE 5 — REPLAY
-      // ========================================================
-
-      caption(
-        "5/8 • Replay held-out TEST queries as simulated live production traffic."
-      );
-
-
-      if (
-        window.Replay &&
-        typeof Replay.reset ===
-          "function"
-      ) {
-        Replay.reset();
+      await setEpsilon(8);
+      caption("4/6 · Replaying held-out test traffic while auditing rolling regression with a Wilson 95% CI.");
+      if (window.Replay) {
+        window.Replay.reset();
+        window.Replay.start();
       }
+      await wait(4500);
 
+      caption("5/6 · Injecting distribution shift: traffic moves toward queries where the cheap model is over-confident.");
+      if (window.Replay) window.Replay.injectDrift();
 
-      if (
-        window.Replay &&
-        typeof Replay.start ===
-          "function"
-      ) {
-        Replay.start();
-      }
-
-
-      await wait(
-        10000
-      );
-
-
-      // ========================================================
-      // STAGE 6 — INJECT DRIFT
-      // ========================================================
-
-      caption(
-        "6/8 • Inject drift: traffic shifts toward queries the cheap model is over-confident on."
-      );
-
-
-      if (
-        window.Replay &&
-        typeof Replay.injectDrift ===
-          "function"
-      ) {
-        Replay.injectDrift();
-      }
-
-
-      const suspended =
-        await waitForReplay(
-          state =>
-            state.suspended === true,
-          15000
-        );
-
-
+      const suspended = await waitForReplay(s => s.suspended === true, 12000);
       if (suspended) {
-        caption(
-          "⚠ Drift detected • runtime regression exceeded ε • routing SUSPENDED."
-        );
-
-        await wait(
-          6000
-        );
-
-      } else {
-        caption(
-          "Drift traffic injected • monitoring the live safety window."
-        );
-
-        await wait(
-          4000
-        );
+        caption("Drift detected — certificate suspended while WARRANTY tightens τ and recovers safely.");
+        await waitForReplay(s => !s.suspended && !s.driftMode, 14000);
       }
 
+      caption("6/6 · Ablation compares routing, verification, and caching on identical held-out test queries.");
+      if (window.Replay) window.Replay.stop(false);
+      highlight($("ablationBody")?.closest(".lab-panel"), 4000);
+      await wait(4000);
 
-      // ========================================================
-      // STAGE 7 — RECOVERY
-      // ========================================================
-
-      caption(
-        "7/8 • WARRANTY raises τ, sends more traffic to frontier, and waits for risk to fall."
-      );
-
-
-      const recovered =
-        await waitForReplay(
-          state =>
-            (
-              !state.suspended &&
-              !state.driftMode
-            ),
-          20000
-        );
-
-
-      if (recovered) {
-        caption(
-          "✓ Recovery complete • regression is back inside the allowed budget."
-        );
-
-      } else {
-        caption(
-          "Safety policy remains conservative while monitoring continues."
-        );
-      }
-
-
-      await wait(
-        6000
-      );
-
-
-      // ========================================================
-      // STAGE 8 — ABLATION
-      // ========================================================
-
-      caption(
-        "8/8 • Ablation shows what routing, verification and cache each contribute."
-      );
-
-
-      if (
-        window.Replay &&
-        typeof Replay.stop ===
-          "function"
-      ) {
-        Replay.stop();
-      }
-
-
-      const ablation =
-        $("ablationBody");
-
-      highlight(
-        ablation?.parentElement,
-        7000
-      );
-
-
-      await wait(
-        8000
-      );
-
-
-      caption(
-        "Demo complete • WARRANTY saves cost while enforcing a measurable quality-regression budget."
-      );
-
-
-      await wait(
-        5000
-      );
-
-
+      caption("Walkthrough complete. Click any ticker tile to inspect its full kNN decision trace.");
+      await wait(3000);
     } catch (error) {
-
-      if (
-        error?.message ===
-        "JUDGE_ABORT"
-      ) {
-        caption(
-          "Judge Mode stopped."
-        );
-
+      if (error?.message === "JUDGE_ABORT") {
+        caption("Walkthrough stopped.");
       } else {
-        console.error(
-          "Judge Mode error:",
-          error
-        );
-
-        caption(
-          "Judge Mode stopped because of an unexpected error."
-        );
+        caption("Walkthrough stopped unexpectedly.");
       }
-
-
     } finally {
-
-      if (
-        window.Replay &&
-        typeof Replay.stop ===
-          "function"
-      ) {
-        Replay.stop();
-      }
-
-
+      if (window.Replay) window.Replay.stop(true);
+      await setMode(originalMode).catch(() => {});
+      await setEpsilon(originalEpsilon).catch(() => {});
       running = false;
       abortRequested = false;
-
       updateButton();
-
-
-      setTimeout(
-        () => {
-          if (!running) {
-            hideCaption();
-          }
-        },
-        3000
-      );
+      setTimeout(() => {
+        if (!running) hideCaption();
+      }, 2200);
     }
   }
 
+  document.addEventListener("DOMContentLoaded", () => {
+    const button = $("judge-mode-btn");
+    if (button) button.addEventListener("click", runJudgeMode);
 
-  // ============================================================
-  // DOM
-  // ============================================================
-
-  document.addEventListener(
-    "DOMContentLoaded",
-    () => {
-
-      const button =
-        $("judge-mode-btn");
-
-
-      if (button) {
-        button.addEventListener(
-          "click",
-          runJudgeMode
-        );
-      }
-
-
-      /*
-        ESC cleanly aborts the demo.
-      */
-
-      document.addEventListener(
-        "keydown",
-        event => {
-          if (
-            running &&
-            event.key === "Escape"
-          ) {
-            requestAbort();
-          }
-        }
-      );
-    }
-  );
-
-
-  // ============================================================
-  // PUBLIC API
-  // ============================================================
+    document.addEventListener("keydown", event => {
+      if (running && event.key === "Escape") requestAbort();
+    });
+  });
 
   window.JudgeMode = {
-
-    start:
-      runJudgeMode,
-
-    stop:
-      requestAbort,
-
-    isRunning() {
-      return running;
-    }
+    start: runJudgeMode,
+    stop: requestAbort,
+    isRunning: () => running
   };
-
 })();
